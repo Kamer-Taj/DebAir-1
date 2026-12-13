@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beech Baron 58/58A — Takeoff Distance (Approximate)</title>
+<meta name="description" content="Experimental approximate Beech Baron 58/58A takeoff distance calculator. Digitized from a low-resolution POH chart; only the chart's worked EXAMPLE is validated. NOT for flight planning.">
+<meta name="apple-mobile-web-app-title" content="Baron 58 Takeoff (approx)">
+<style>
+  :root{--bg:#0f1720;--card:#16202b;--ink:#e8eef4;--mut:#9db2c4;--acc:#5cc8ff;--warn:#ffb454;--err:#ff6b6b;--ok:#69d58c;--line:#24344a;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 60px;}
+  h1{font-size:22px;margin:6px 0 2px;}
+  .sub{color:var(--mut);font-size:13px;margin-bottom:14px;}
+  .badge{display:inline-block;background:#3a2a12;color:var(--warn);border:1px solid #6b4a1a;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;letter:.3px;vertical-align:middle;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;}
+  label{display:block;font-size:12px;color:var(--mut);margin:0 0 4px;}
+  input,select{width:100%;background:#0b1420;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px;font-size:15px;}
+  input[type=range]{padding:0;}
+  .row{display:flex;gap:8px;align-items:center;}
+  .out{display:flex;gap:22px;flex-wrap:wrap;align-items:baseline;}
+  .big{font-size:34px;font-weight:700;}
+  .big small{font-size:14px;color:var(--mut);font-weight:400;}
+  .flag{margin-top:10px;font-size:13px;}
+  .flag .err{color:var(--err);} .flag .warn{color:var(--warn);} .flag .info{color:var(--mut);}
+  svg{width:100%;height:auto;background:#0b1420;border:1px solid var(--line);border-radius:10px;}
+  .note{font-size:12.5px;color:var(--mut);}
+  .note b{color:var(--ink);}
+  .ex{font-size:13px;color:var(--ok);}
+  table{border-collapse:collapse;font-size:13px;}
+  td,th{border:1px solid var(--line);padding:4px 8px;}
+  .mono{font-family:ui-monospace,Menlo,monospace;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Beech Baron 58 / 58A — Takeoff Distance <span class="badge">APPROXIMATE</span></h1>
+  <div class="sub">Experimental. Derived from a low-resolution POH takeoff chart (Section 5, p.5.24). The curve shapes are <b>estimated</b>; only the chart&rsquo;s worked EXAMPLE is validated against the source. <b>Not an approved performance tool — never use for flight planning.</b></div>
+
+  <div class="card">
+    <div class="grid">
+      <div><label>Outside air temp (&deg;C)</label><input id="oat" type="number" value="15" step="1"><input id="oatR" type="range" min="-40" max="50" step="1" value="15"></div>
+      <div><label>Pressure altitude (ft)</label><input id="pa" type="number" value="5000" step="500"><input id="paR" type="range" min="0" max="10000" step="500" value="5000"></div>
+      <div><label>Takeoff weight</label>
+        <div class="row"><input id="wt" type="number" value="5400" step="50"><select id="wtU" style="width:74px"><option>lb</option><option>kg</option></select></div>
+        <input id="wtR" type="range" min="4000" max="5600" step="50" value="5400"></div>
+      <div><label>Wind component (kts)</label>
+        <div class="row"><input id="wind" type="number" value="9.5" step="0.5"><select id="windD" style="width:90px"><option value="1">Head</option><option value="-1">Tail</option></select></div>
+        <input id="windR" type="range" min="0" max="30" step="0.5" value="9.5"></div>
+      <div><label>Obstacle height (ft)</label><input id="obs" type="number" value="50" step="5"><input id="obsR" type="range" min="0" max="50" step="5" value="50"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="out">
+      <div><div class="note">Ground roll</div><div class="big"><span id="gr">—</span> <small>ft</small></div></div>
+      <div><div class="note">Distance over obstacle</div><div class="big"><span id="o50">—</span> <small>ft</small></div></div>
+    </div>
+    <div class="flag" id="flags"></div>
+    <div class="ex" id="exline"></div>
+  </div>
+
+  <div class="card">
+    <div class="note" style="margin-bottom:8px">Ground roll vs. OAT by pressure altitude (reference weight 5000&nbsp;lb, no wind). Dot = current operating point.</div>
+    <svg id="chart" viewBox="0 0 720 420" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+
+  <div class="card">
+    <div class="note">
+      <b>How this model works (and its limits).</b> The source chart is a nomograph; at this scan resolution the printed grid is as dark as the curves, so the six pressure-altitude curves could not be lifted off it as measured coordinates. Instead the app uses a transparent physical model — base ground roll that rises with pressure altitude and OAT, plus linear weight, wind and obstacle corrections — with every constant chosen so the chart&rsquo;s own worked EXAMPLE reproduces exactly. <b>Only that one point is validated;</b> everything else is a smooth interpolation and should be treated as indicative, not authoritative.
+      <br><br><b>When the POH takeoff-distance tables are located</b>, the constants below can be replaced with the printed numbers and this becomes an accurate tool. The model lives in one place (<span class="mono">MODEL</span> in the source) for easy swap.
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---- Approximate Baron 58 takeoff model. Calibrated so the POH EXAMPLE
+   (15 C, 5000 ft PA, 5400 lb, 9.5 kt head, 50 ft obstacle) returns
+   1900 ft ground roll and 3090 ft over the obstacle. REPLACE with the POH
+   tables when available. ---- */
+var MODEL = {
+  c0:872, c1:0.079,     /* base intercept & per-1000ft-PA slope (ft)      */
+  b0:14,  b1:0.004,     /* OAT slope & its PA dependence (ft per C)        */
+  q:0.08,               /* OAT^2 curvature (ft per C^2)                    */
+  kw:0.5, wref:5000,    /* weight correction (ft per lb above reference)   */
+  kh:10,                /* wind: ft saved per kt of headwind (tail adds)   */
+  kobs:23.8             /* ft added per ft of obstacle                     */
+};
+var LB_PER_KG = 2.2046226218;
+var PA_LIST = [0,2000,4000,6000,8000,10000];
+var PA_LABEL = ["S.L.","2000","4000","6000","8000","10000"];
+
+function baseD(pa,oat){ return (MODEL.c0+MODEL.c1*pa)+(MODEL.b0+MODEL.b1*pa)*oat+MODEL.q*oat*oat; }
+function groundRoll(pa,oat,wt,kt){ return baseD(pa,oat)+MODEL.kw*(wt-MODEL.wref)-MODEL.kh*kt; }
+
+function $(id){ return document.getElementById(id); }
+function fmt(n){ return (Math.round(n)).toLocaleString("en-US"); }
+
+function compute(){
+  var flags=[];
+  var oat=parseFloat($("oat").value), pa=parseFloat($("pa").value);
+  var wtIn=parseFloat($("wt").value), wtU=$("wtU").value;
+  var wt = wtU==="kg" ? wtIn*LB_PER_KG : wtIn;
+  var kt = parseFloat($("wind").value)*parseFloat($("windD").value); /* + head */
+  var obs=parseFloat($("obs").value);
+  if(isNaN(oat)||isNaN(pa)||isNaN(wt)||isNaN(kt)||isNaN(obs)){ $("gr").textContent="—";$("o50").textContent="—";return; }
+
+  if(oat<-40||oat>50) flags.push(["warn","OAT "+oat+" C is outside the chart (-40 to +50 C) — extrapolated."]);
+  if(pa>10000) flags.push(["warn","Pressure altitude above the chart's 10 000 ft curve — unreliable."]);
+  if(pa<0) flags.push(["warn","Pressure altitude below sea level — extrapolated."]);
+  if(wt<4000||wt>5600) flags.push(["warn","Weight "+fmt(wt)+" lb is outside the charted 4000–5600 lb — extrapolated."]);
+  if(Math.abs(kt)>30) flags.push(["warn","Wind beyond the charted 30 kt — extrapolated."]);
+
+  var paC=Math.max(0,Math.min(10000,pa));
+  var gr=groundRoll(paC,oat,wt,kt);
+  var o=gr+MODEL.kobs*obs;
+  $("gr").textContent=fmt(gr);
+  $("o50").textContent=fmt(o);
+  $("flags").innerHTML=flags.map(function(f){return '<span class="'+f[0]+'">• '+f[1]+'</span>';}).join("<br>");
+
+  /* EXAMPLE validation line */
+  var exG=groundRoll(5000,15,5400,9.5), exO=exG+MODEL.kobs*50;
+  $("exline").innerHTML="EXAMPLE check (15&nbsp;C / 5000&nbsp;ft / 5400&nbsp;lb / 9.5&nbsp;kt head): ground roll <b>"+fmt(exG)+" ft</b>, over 50&nbsp;ft <b>"+fmt(exO)+" ft</b> &nbsp;—&nbsp; chart prints 1900 / 3090.";
+
+  draw(oat,gr,pa);
+}
+
+function draw(oat,gr,pa){
+  var s="",W=720,H=420,L=52,R=16,T=16,B=40;
+  var x0=L,x1=W-R,y0=H-B,y1=T;
+  var omin=-40,omax=50,dmin=0,dmax=5000;
+  function X(o){ return x0+(o-omin)/(omax-omin)*(x1-x0); }
+  function Y(d){ return y0-(d-dmin)/(dmax-dmin)*(y0-y1); }
+  /* grid + axes */
+  for(var t=omin;t<=omax;t+=10){ s+='<line x1="'+X(t)+'" y1="'+y1+'" x2="'+X(t)+'" y2="'+y0+'" stroke="#1b2a3d" stroke-width="1"/>'+
+    '<text x="'+X(t)+'" y="'+(y0+18)+'" fill="#9db2c4" font-size="11" text-anchor="middle">'+t+'</text>'; }
+  for(var d=0;d<=dmax;d+=1000){ s+='<line x1="'+x0+'" y1="'+Y(d)+'" x2="'+x1+'" y2="'+Y(d)+'" stroke="#1b2a3d" stroke-width="1"/>'+
+    '<text x="'+(x0-8)+'" y="'+(Y(d)+4)+'" fill="#9db2c4" font-size="11" text-anchor="end">'+d+'</text>'; }
+  s+='<text x="'+((x0+x1)/2)+'" y="'+(H-6)+'" fill="#9db2c4" font-size="12" text-anchor="middle">OUTSIDE AIR TEMPERATURE (C)</text>';
+  s+='<text transform="translate(14,'+((y0+y1)/2)+') rotate(-90)" fill="#9db2c4" font-size="12" text-anchor="middle">GROUND ROLL (ft)</text>';
+  /* PA curves at reference conditions */
+  for(var i=0;i<PA_LIST.length;i++){
+    var pa=PA_LIST[i],pts=[];
+    for(var o=omin;o<=omax;o+=2){ pts.push(X(o).toFixed(1)+","+Y(Math.min(dmax,baseD(pa,o))).toFixed(1)); }
+    s+='<polyline points="'+pts.join(" ")+'" fill="none" stroke="#5cc8ff" stroke-width="1.6" opacity="0.75"/>';
+    s+='<text x="'+(x1-4)+'" y="'+(Y(Math.min(dmax,baseD(pa,omax)))-4)+'" fill="#5cc8ff" font-size="10" text-anchor="end">'+PA_LABEL[i]+'</text>';
+  }
+  /* current point */
+  if(oat>=omin&&oat<=omax&&gr>=dmin&&gr<=dmax){
+    s+='<line x1="'+X(oat)+'" y1="'+y1+'" x2="'+X(oat)+'" y2="'+y0+'" stroke="#ffb454" stroke-width="1" stroke-dasharray="4 3"/>';
+    s+='<circle cx="'+X(oat)+'" cy="'+Y(gr)+'" r="5" fill="#ffb454" stroke="#0b1420" stroke-width="2"/>';
+  }
+  $("chart").innerHTML=s;
+}
+
+/* wire sliders <-> number inputs */
+function pair(num,ran){ $(num).addEventListener("input",function(){$(ran).value=this.value;compute();});
+  $(ran).addEventListener("input",function(){$(num).value=this.value;compute();}); }
+pair("oat","oatR"); pair("pa","paR"); pair("wt","wtR"); pair("wind","windR"); pair("obs","obsR");
+["wtU","windD"].forEach(function(id){ $(id).addEventListener("change",compute); });
+["oat","pa","wt","wind","obs"].forEach(function(id){ $(id).addEventListener("input",compute); });
+compute();
+</script>
+</body>
+</html>
